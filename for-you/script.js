@@ -1,3 +1,5 @@
+// if commented out with '>>' i dont understand it / incomplete snippet
+
 // === CLICKABLE WORDS ===
 
 const WORDS = [
@@ -28,6 +30,7 @@ const ROWS = Math.floor(innerHeight / CH); // no. of rows in screen
 
 // ascii characters in order of lightest to most dense
 const LEVELS = [".,:'`", ";-~=+<>", "()[]{}|/\\", "aeonuvxzcsr", "$&8%#@B0QS"];
+// >> star phases
 // opening animation (timeline in seconds)
 const T_ENV = 0.2;
 const T_HEART = 2.2;
@@ -37,10 +40,8 @@ const TRANSITION = 1.9;
 const SHOW_WORDS = 4.3;
 // envelope (timeline in seconds)
 const PAPER = [0.95, 0.9, 0.84];
-const PINK = [1, 0.4, 0.78];
-const RED = [0.66, 0.4, 1];
-
-const TIP = 0.58; // i dont get it yet
+const PINK = [0.82, 0.592, 0.831];
+const RED = [0.851, 0.51, 0.643];
 
 // grid flattening
 const CC = COLS * ROWS; // cell count
@@ -49,10 +50,39 @@ let reds = new Float32Array(CC);
 let greens = new Float32Array(CC);
 let blues = new Float32Array(CC);
 
+// misc
+const TIP = 0.58; // depth of the flap
+const EC = COLS >> 1; // envelope center column
+const EW = 80;
+const EH = 20;
+let noise = new Float32Array(CC); // to calm down later noise
+let birth = new Float32Array(CC); // not fully clear on this yet, i think its start time?
+// >> stars
+
+// things to do on startup
+function layout() {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      let i = r * COLS + c;
+      noise[i] = Math.random(); // regulated random character per cell
+      let tpc = (getXY(c, EC, COLS) + 1) / 2; // time per column normalized
+      birth[i] = T_ENV + 1.7 * tpc + 0.1 * noise[i]; // when the cell starts existing (in seconds)
+    }
+  }
+}
+
 // function to put a character in a specific spot in the grid
 function put(row, col, char, r, g, b) {
   // stop errors
-  if (row < 0 || col < 0 || r < 0 || g < 0 || b < 0 || col > COLS || row > ROWS)
+  if (
+    row < 0 ||
+    col < 0 ||
+    r < 0 ||
+    g < 0 ||
+    b < 0 ||
+    col >= COLS ||
+    row >= ROWS
+  )
     return;
 
   // round so that row and column numbers are always integers
@@ -73,22 +103,47 @@ function tone(v) {
 
 // sets the brightness at each cell
 function draw(t) {
-  // currently heart
   // barebones draw function, make one per shape (envelope, envelope flap, heart, etc.)
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
       let i = r * COLS + c; // index
-      let b = 0.5 + 0.5; //* Math.sin(c * 0.2 - t * 2); // brightness computation at each cell
-      let x = getXY(c, COLS / 2, 30); // x, y normalized values (if between -1 and 1, its in the shape)
-      let y = -getXY(r, ROWS / 2, 15);
-      if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0) {
+      let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
+      // >> define age
+      let x = getXY(c, COLS / 2, EW); // x, y normalized values (if between -1 and 1, its in the shape)
+      let y = getXY(r, ROWS / 2, EH);
+      if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
-        put(r, c, charFor(b, i), b, b * 0.4, b);
+        if (Math.abs(x) >= 0.95 || Math.abs(y) >= 0.95)
+          put(r, c, "/", b, b * 0.4, b); // >> if age < 0.3 brighter color
+        else if (
+          Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) >= 0.9 &&
+          Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) <= 1
+        )
+          put(r, c, "/", b, b * 0.4, b);
+        else put(r, c, charFor(b, i), b, b * 0.4, b);
       }
     }
   }
 }
+
+// function draw {  || FOR COPY PASTING ||
+//   // currently heart, to do
+//   // barebones draw function, make one per shape (envelope, envelope flap, heart, etc.)
+//   for (let r = 0; r < ROWS; r++) {
+//     for (let c = 0; c < COLS; c++) {
+//       // nested for: go through canvas per cell
+//       let i = r * COLS + c; // index
+//       let b = 0.5 + 0.5; //* Math.sin(c * 0.2 - t * 2); // brightness computation at each cell
+//       let x = getXY(c, COLS / 2, 30); // x, y normalized values (if between -1 and 1, its in the shape)
+//       let y = -getXY(r, ROWS / 2, 15);
+//       if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0) {
+//         // if in shape || uses the equation of the shape-ish (x,y bounds)
+//         put(r, c, charFor(b, i), b, b * 0.4, b);
+//       }
+//     }
+//   }
+// }
 
 // display the animation
 function frame(now) {
@@ -96,6 +151,8 @@ function frame(now) {
   ctx.fillStyle = "#000000"; // set fill color
   ctx.fillRect(0, 0, innerWidth, innerHeight); // change bg color, clear canvas
   chars.fill(undefined); // empty grid
+  let clickAt = null;
+  const c0 = clickAt === null ? -1 : t - clickAt;
   draw(t); // set brightness at each frame
   // paint the grid onto the canvas
   for (let r = 0; r < ROWS; r++) {
@@ -115,7 +172,7 @@ function charFor(brightness, i) {
   // brightness restrictions
   let b = Math.max(0, Math.min(1, brightness)); // 0-4 since there are 5 light level divisions
   let grp = Math.floor(Math.max(0, Math.min(4, b * 5))); // pick grp
-  let char = LEVELS[grp][i % LEVELS[grp].length];
+  let char = LEVELS[grp][Math.floor(noise[i] * LEVELS[grp].length)];
   return char;
 }
 
@@ -127,4 +184,19 @@ function getXY(coord, center, len) {
   return a;
 }
 
+// smoothstep (ease in each animation to avoid it looking mechanical)
+// 0 at a, 1 at b (a and b are in seconds)
+function sm(a, b, t) {
+  //normalizing
+  let x = (t - a) / (b - a); // progress
+  x = Math.max(0, Math.min(1, x)); // clamp to be from 0-1
+  // bend acceleration to smoothen
+  x = x * x * (3 - 2 * x);
+  return x;
+}
+
+// >> TO DO, but can skip -> not important
+function hash(a, b) {}
+
+layout();
 requestAnimationFrame(frame);
