@@ -30,7 +30,7 @@ const ROWS = Math.floor(innerHeight / CH); // no. of rows in screen
 
 // ascii characters in order of lightest to most dense
 const LEVELS = [".,:'`", ";-~=+<>", "()[]{}|/\\", "aeonuvxzcsr", "$&8%#@B0QS"];
-// >> star phases
+const STARTYPE = ".•+×*"
 // opening animation (timeline in seconds)
 const T_ENV = 0.2;
 const T_HEART = 2.2;
@@ -42,6 +42,8 @@ const SHOW_WORDS = 4.3;
 const PAPER = [0.95, 0.9, 0.84];
 const PINK = [0.82, 0.592, 0.831];
 const RED = [0.851, 0.51, 0.643];
+
+let clr;
 
 // grid flattening
 const CC = COLS * ROWS; // cell count
@@ -57,7 +59,8 @@ const EW = 80;
 const EH = 20;
 let noise = new Float32Array(CC); // to calm down later noise
 let birth = new Float32Array(CC); // not fully clear on this yet, i think its start time?
-// >> stars
+let stars = []; // star randomized locations
+// >> meltOff
 
 // things to do on startup
 function layout() {
@@ -68,6 +71,13 @@ function layout() {
       let tpc = (getXY(c, EC, COLS) + 1) / 2; // time per column normalized
       birth[i] = T_ENV + 1.7 * tpc + 0.1 * noise[i]; // when the cell starts existing (in seconds)
     }
+  }
+  for (let i = 0; i < CC / 25; i++) {
+    let star = {};
+    star.index = Math.floor(Math.random() * CC);
+    star.phase = Math.random() * 6.28;
+    star.char = STARTYPE[Math.floor(Math.random() * 5)]
+    stars.push(star);
   }
 }
 
@@ -103,25 +113,40 @@ function tone(v) {
 
 // sets the brightness at each cell
 function draw(t) {
-  // barebones draw function, make one per shape (envelope, envelope flap, heart, etc.)
+  drawStars(t);
+  drawEnvelope(t);
+}
+
+function drawStars(t) {
+  for (star in stars) {
+    let b = 0.12 + 0.12 * Math.sin(2 * t + star.phase);
+    put(Math.floor(star.index / COLS), star.index % COLS, star.char, b, b, b);
+  }
+}
+
+function drawEnvelope(t) {
+  // draw function edited for envelope
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
       let i = r * COLS + c; // index
-      let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
-      // >> define age
+      let age = t - birth [i];
+      if (age <= 0) continue;
+      let b = (0.7 + 0.3 * noise[i]) * sm(0, 1.7, age); // brightness computation at each cell
       let x = getXY(c, COLS / 2, EW); // x, y normalized values (if between -1 and 1, its in the shape)
       let y = getXY(r, ROWS / 2, EH);
+      if (age < 0.3) clr = RED;
+      else if (age >= 0.3) clr = PINK;
       if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
         if (Math.abs(x) >= 0.95 || Math.abs(y) >= 0.95)
-          put(r, c, "/", b, b * 0.4, b); // >> if age < 0.3 brighter color
+          put(r, c, "/", clr[0], clr[1], clr[2]); // >> if age < 0.3 brighter color
         else if (
           Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) >= 0.9 &&
           Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) <= 1
         )
-          put(r, c, "/", b, b * 0.4, b);
-        else put(r, c, charFor(b, i), b, b * 0.4, b);
+          put(r, c, "/", clr[0], clr[1], clr[2]);
+        else put(r, c, charFor(b, i), clr[0], clr[1], clr[2]);
       }
     }
   }
@@ -179,7 +204,7 @@ function charFor(brightness, i) {
 // get the x and y base values to check if in shape
 function getXY(coord, center, len) {
   let d = coord - center;
-  let halflen = len / 2; // try 25 height, 50 width for envelope
+  let halflen = len / 2; 
   let a = d / halflen;
   return a;
 }
