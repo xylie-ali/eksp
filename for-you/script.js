@@ -121,6 +121,7 @@ function tone(v) {
 function draw(t) {
   drawStars(t);
   drawEnvelope(t);
+  drawHeart(t);
 }
 
 function drawStars(t) {
@@ -177,12 +178,12 @@ function drawHeart(t) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
       let i = r * COLS + c; // index
-      let b = 0.5 + 0.5; //* Math.sin(c * 0.2 - t * 2); // brightness computation at each cell
-      let x = getXY(c, COLS / 2, 30); // x, y normalized values (if between -1 and 1, its in the shape)
-      let y = -getXY(r, ROWS / 2, 15);
-      if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0) {
+      let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
+      let x = getXY(c, COLS / 2, 20); // x, y normalized values (if between -1 and 1, its in the shape)
+      let y = -getXY(r, ROWS / 2, 8);
+      if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
-        put(r, c, charFor(b, i), b, b * 0.4, b);
+        put(r, c, charFor(b, i), RED[0], RED[1], RED[2]);
       }
     }
   }
