@@ -35,14 +35,17 @@ const STARTYPE = ".•+×*";
 const T_ENV = 0.2;
 const T_HEART = 2.2;
 const ENV_TRANSITION = 1.7; // transition length
+const T_GLOW = 0.15; // how long it glows for
 // after click animation (timeline in seconds)
 const FLAP = 0.3;
 const TRANSITION = 1.9;
 const SHOW_WORDS = 4.3;
 // envelope (timeline in seconds)
 const PAPER = [0.95, 0.9, 0.84];
-const PINK = [0.82, 0.592, 0.831];
-const RED = [0.851, 0.51, 0.643];
+const PAPER2 = [0.749, 0.643, 0.643];
+const PGLOW = [0.89, 0.631, 0.647];
+const RGLOW = [0.871, 0.294, 0.373];
+const PINK = [0.812, 0.537, 0.671];
 
 let clr;
 let outClr;
@@ -151,11 +154,11 @@ function drawEnvelope(t) {
       let y = getXY(r, ROWS / 2, EH);
       if (age < 0.15) {
         // brighter color when it shows up
-        clr = RED;
-        outClr = RED;
+        clr = PGLOW;
+        outClr = PINK;
       } else if (age >= 0.3) {
         clr = PAPER;
-        outClr = PINK;
+        outClr = PAPER2;
       }
       if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
@@ -178,12 +181,21 @@ function drawHeart(t) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
       let i = r * COLS + c; // index
+      let age = t - birth[i];
+      if (age <= 0) continue;
       let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
       let x = getXY(c, COLS / 2, 20); // x, y normalized values (if between -1 and 1, its in the shape)
       let y = -getXY(r, ROWS / 2, 8);
-      if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0 && t > birth[i]) {
+      if (age < T_GLOW) clr = RGLOW;
+      else if (age >= T_GLOW) clr = PINK;
+      if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 <= 0 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
-        put(r, c, charFor(b, i), RED[0], RED[1], RED[2]);
+        if (
+          (1.2 * x ** 2 + 1.7 * y ** 2 - 1) ** 3 - 1.2 * x ** 2 * 1.7 * y ** 3 >
+          0
+        ) {
+          put(r, c, "♥", clr[0], clr[1], clr[2]);
+        } else put(r, c, charFor(b, i), clr[0], clr[1], clr[2]);
       }
     }
   }
