@@ -9,7 +9,7 @@ const MESSAGE =
   "all the little things you do, all your mannerisms, the way you notice details and remember little things i mention, you make yourself so lovable without really trying to do anything. i know you dont really see it, but i hope one day you see yourself through my eyes. it really is a privilege to be able to love you like this xx\n" +
   "(ok yeah im cutting it here its so late at night and im waking up in a few MY BAD HAHAHHAHA)\n" +
   "merry christmas honey <3";
-const CHARS_PER_SEC = 25;
+const CHARS_PER_SEC = 30;
 // === CONSTANTS ===
 // canvas setup
 const canvas = document.getElementById("canvas");
