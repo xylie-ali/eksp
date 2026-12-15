@@ -16,7 +16,6 @@ const CW = ctx.measureText("M").width; // cell width
 const CH = 17; // cell height
 const COLS = Math.floor(innerWidth / CW); // no. of columns in screen
 const ROWS = Math.floor(innerHeight / CH); // no. of rows in screen
-
 // ascii characters in order of lightest to most dense
 const LEVELS = [".,:'`", ";-~=+<>", "()[]{}|/\\", "aeonuvxzcsr", "$&8%#@B0QS"];
 const STARTYPE = ".•+×*";
@@ -59,8 +58,19 @@ const EW = Math.min(80, COLS - 4);
 const EH = EW / 4;
 
 // letter dimensions
-let W, H, boxLeft, boxRight, boxBottom, boxTop, L; // outline
-let textLeft, textTop, textCols, textRows; // textbox
+const W = Math.floor(EW) - 6;
+const H = Math.floor(EH) - 4;
+const boxLeft = EC - Math.floor(W / 2);
+const boxRight = boxLeft + W - 1;
+const boxTop = ER - Math.floor(H / 2);
+const boxBottom = boxTop + H - 1;
+const L = 2 * (W - 1) + 2 * (H - 1);
+
+const textLeft = boxLeft + 2;
+const textTop = boxTop + 2;
+const textCols = W - 4;
+const textRows = H - 4;
+
 let lines = [];
 let glyphs = [];
 let scrollRow = 0;
@@ -169,6 +179,8 @@ function draw(t, flapAnim, c0) {
   drawEnvelope(t, c0);
   drawFlap(t, flapAnim, c0);
   drawHeart(t, c0);
+  drawOutline(c0);
+  drawText(t, c0);
 }
 
 function drawStars(t) {
@@ -274,6 +286,53 @@ function drawHeart(t, c0) {
   }
 }
 
+// letter
+function drawOutline(c0) {
+  if (c0 < LETTER_START) return;
+  const head = L * sm(LETTER_START, LETTER_START + OUTLINE_LEN, c0);
+  const plot = (r, c, k) => {
+    if (k >= head) return;
+    const clr = head - k < 4 && head < L ? PGLOW : PINK;
+    put(r, c, "/", clr[0], clr[1], clr[2]);
+  };
+  for (let c = boxLeft; c <= boxRight; c++) plot(boxTop, c, c - boxLeft);
+  for (let r = boxTop; r <= boxBottom; r++)
+    plot(r, boxRight, W - 1 + (r - boxTop));
+  for (let c = boxRight; c >= boxLeft; c--)
+    plot(boxBottom, c, W - 1 + (H - 1) + (boxRight - c));
+  for (let r = boxBottom; r >= boxTop; r--)
+    plot(r, boxLeft, 2 * (W - 1) + (H - 1) + (boxBottom - r));
+}
+
+// text
+function drawText(t, c0) {
+  if (c0 < TEXT_START) return;
+  let n = Math.floor((c0 - TEXT_START) * CHARS_PER_SEC);
+  n = Math.max(0, Math.min(n, glyphs.length));
+  typingDone = n >= glyphs.length;
+  if (!typingDone && n > 0)
+    scrollRow = Math.max(0, glyphs[n - 1].row - (textRows - 1));
+  const s = Math.round(scrollRow);
+  for (let g = 0; g < n; g++) {
+    const gl = glyphs[g];
+    const rr = gl.row - s;
+    if (rr < 0 || rr >= textRows) continue;
+    put(textTop + rr, textLeft + gl.col, gl.ch, PAPER[0], PAPER[1], PAPER[2]);
+  }
+  // blinking cursor
+  if (!typingDone && Math.floor(t * 3) % 2 == 0) {
+    const row = n > 0 ? glyphs[n - 1].row - s : 0;
+    const col = n > 0 ? glyphs[n - 1].col + 1 : 0;
+    put(textTop + row, textLeft + col, "_", PINK[0], PINK[1], PINK[2]);
+  }
+  // scroll indicators
+  if (typingDone) {
+    if (s < maxScroll)
+      put(boxBottom, boxRight, "v", PGLOW[0], PGLOW[1], PGLOW[2]);
+    if (s > 0) put(boxTop, boxRight, "v", PGLOW[0], PGLOW[1], PGLOW[2]);
+  }
+}
+
 // display the animation
 function frame(now) {
   const t = (now - T0) / 1000; // set t
@@ -324,7 +383,37 @@ function sm(a, b, t) {
   return x;
 }
 
-// click handler
+// wrap text for the paragraph content
+function wrapText() {
+  lines = [];
+  for (const para of MESSAGE.split("\n")) {
+    let line = "";
+    for (let word of para.split(" ")) {
+      while (word.length > textCols) {
+        // break very long words
+        if (line) {
+          lines.push(line);
+          line = "";
+        } // flush first so order stays right
+        lines.push(word.slice(0, textCols));
+        word = word.slice(textCols);
+      }
+      if (line === "") line = word;
+      else if (line.length + 1 + word.length <= textCols) line += " " + word;
+      else {
+        lines.push(line);
+        line = word;
+      }
+    }
+    lines.push(line);
+  }
+  glyphs = [];
+  for (let l = 0; l < lines.length; l++)
+    for (let k = 0; k < lines[l].length; k++)
+      glyphs.push({ row: l, col: k, ch: lines[l][k] });
+  maxScroll = Math.max(0, lines.length - textRows);
+}
+
 // click handler
 canvas.addEventListener("click", (e) => {
   let tNow = (performance.now() - T0) / 1000;
@@ -344,6 +433,29 @@ canvas.addEventListener("click", (e) => {
   if (Math.abs(x) > 1 || Math.abs(y) > 1) return;
   clickAt = tNow;
 });
+// other events
+canvas.style.touchAction = "none";
+canvas.addEventListener("wheel", (e) => {
+  if (!typingDone) return;
+  scrollRow = Math.max(0, Math.min(maxScroll, scrollRow + Math.sign(e.deltaY)));
+});
+let dragY = null,
+  dragStart = 0;
+canvas.addEventListener("pointerdown", (e) => {
+  dragY = e.clientY;
+  dragStart = scrollRow;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (dragY === null || !typingDone) return;
+  scrollRow = Math.max(
+    0,
+    Math.min(maxScroll, dragStart - (e.clientY - dragY) / CH),
+  );
+});
+canvas.addEventListener("pointerup", () => {
+  dragY = null;
+});
 
 layout();
+wrapText();
 requestAnimationFrame(frame);
