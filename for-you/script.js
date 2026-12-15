@@ -1,5 +1,14 @@
-// if commented out with '>>' i need to do it pa LOL
-const MESSAGE = "lorem ipsum (ill paste it later omfg.)";
+// my 1am comments make no sense. they die now. (most of them-)
+const MESSAGE =
+  "hi love^^\n" +
+  "ok no filter im writing exactly what im thinking cause thats more interesting :P\n" +
+  "i really dont say this enough but im really really glad i have you.\n" +
+  "theres something so amazing about being able to share random little things with you. all our random conversations (shutup i like watching u nerd out even tho i dont get what ur saying half the time THAT ISNT IMPORTANT), stupid braindead moments, the little life updates, and just normal everyday life feels a little more special because youre part of it. (omg im cringing while writing this icl im SO sorry SHUTUP I STARTED WRITING THIS AT EXACTLY 1:43 AM BTW.)\n" +
+  "i wonder if you realized you could click it- anw yes um i really hope you know how much you mean to me, and i hope im able to make you feel as appreciated and loved as you make me feel.\n" +
+  "i know this affected my sleep schedule a lot (omg my ac timer just went off i was supposed to be asleep hours ago-) and it took an unreasonable amount of time, but i wanted to give you something thats a little more personal to just us, and youll see what i mean by that when i actually get enough time to update the site-- (YES THIS KEEPS GOING but i wont let it ruin my sleep anm dont worry :3)  UM yes! i put a lot of love into this cause you mean so much to me\n" +
+  "all the little things you do, all your mannerisms, the way you notice details and remember little things i mention, you make yourself so lovable without really trying to do anything. i know you dont really see it, but i hope one day you see yourself through my eyes. it really is a privilege to be able to love you like this xx\n" +
+  "(ok yeah im cutting it here its so late at night and im waking up in a few MY BAD HAHAHHAHA)\n" +
+  "merry christmas honey <3";
 const CHARS_PER_SEC = 25;
 // === CONSTANTS ===
 // canvas setup
@@ -28,7 +37,7 @@ const T_GLOW = 0.15; // how long it glows for
 const FLAP = 0.3;
 const TRANSITION = 1.9;
 const OPEN_LEN = 1.2; // flap opens over FLAP .. FLAP + OPEN_LEN
-const DISS_START = FLAP + OPEN_LEN + 0.5; // your "0.5s after fully open"
+const DISS_START = FLAP + OPEN_LEN + 1.0; // dissolves envelope 1s after it opens
 const LETTER_START = DISS_START + 1.0; // outline starts once the middle has cleared
 const OUTLINE_LEN = 1.5;
 const TEXT_START = LETTER_START + OUTLINE_LEN;
@@ -156,7 +165,7 @@ function putMelt(r, c, i, ch, red, green, blue, c0) {
     put(r, c, ch, red, green, blue);
     return; // still solid
   }
-  if (a > LIFE) return; // gone (LIFE ≈ 1.1)
+  if (a > LIFE) return;
   let f = (1 - a / LIFE) ** 1.5; // fade
   put(
     r + vy[i] * a * 2.2 + 5 * a * a,
@@ -329,7 +338,7 @@ function drawText(t, c0) {
   if (typingDone) {
     if (s < maxScroll)
       put(boxBottom, boxRight, "v", PGLOW[0], PGLOW[1], PGLOW[2]);
-    if (s > 0) put(boxTop, boxRight, "v", PGLOW[0], PGLOW[1], PGLOW[2]);
+    if (s > 0) put(boxTop, boxRight, "^", PGLOW[0], PGLOW[1], PGLOW[2]);
   }
 }
 
