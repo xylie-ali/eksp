@@ -1,19 +1,7 @@
 // if commented out with '>>' i need to do it pa LOL
-
-// === CLICKABLE WORDS ===
-
-const WORDS = [
-  { label: "flip a coin", url: "coinflip.html" },
-  { label: "a message <3", url: "ily.html" },
-  { label: "for ur scratch", url: "latex.html" },
-];
-// only one im sure will be final is coinflip
-// smth to do can be sudoku maybe..? :3
-// latex for his math scratch work..?
-// ok yeah im like expanding into that during xmas break hehe haha,,,,
-
-// === CONSTANTS (i need to understand this) ===
-
+const MESSAGE = "lorem ipsum (ill paste it later omfg.)";
+const CHARS_PER_SEC = 25;
+// === CONSTANTS ===
 // canvas setup
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
@@ -40,7 +28,12 @@ const T_GLOW = 0.15; // how long it glows for
 // after click animation (timeline in seconds)
 const FLAP = 0.3;
 const TRANSITION = 1.9;
-const SHOW_WORDS = 4.3;
+const OPEN_LEN = 1.2; // flap opens over FLAP .. FLAP + OPEN_LEN
+const DISS_START = FLAP + OPEN_LEN + 0.5; // your "0.5s after fully open"
+const LETTER_START = DISS_START + 1.0; // outline starts once the middle has cleared
+const OUTLINE_LEN = 1.5;
+const TEXT_START = LETTER_START + OUTLINE_LEN;
+const LIFE = 1.1;
 // envelope (timeline in seconds)
 const PAPER = [0.95, 0.9, 0.84];
 const PAPER2 = [0.749, 0.643, 0.643];
@@ -62,16 +55,27 @@ let blues = new Float32Array(CC);
 const TIP = 0.58; // depth of the flap
 const EC = COLS >> 1; // envelope center column (horizontal center)
 const ER = ROWS >> 1; // envelope center row (vertical center)
-const EW = 80;
-const EH = 20;
+const EW = Math.min(80, COLS - 4);
+const EH = EW / 4;
+
+// letter dimensions
+let W, H, boxLeft, boxRight, boxBottom, boxTop, L; // outline
+let textLeft, textTop, textCols, textRows; // textbox
+let lines = [];
+let glyphs = [];
+let scrollRow = 0;
+let maxScroll = 0;
+let typingDone = false;
 
 // heart dimensions
 const HW = EW * 0.28;
 const HH = EH * 0.43;
 
 // transition stuff
-let birth = new Float32Array(CC); // not fully clear on this yet, i think its start time?
-// >> meltOff
+let birth = new Float32Array(CC);
+let meltOff = new Float32Array(CC);
+let vx = new Float32Array(CC);
+let vy = new Float32Array(CC);
 
 // randomized things
 let noise = new Float32Array(CC); // to calm down later noise
@@ -89,6 +93,16 @@ function layout() {
       noise[i] = Math.random(); // regulated random character per cell
       let tpc = (getXY(c, EC, COLS) + 1) / 2; // time per column normalized
       birth[i] = T_ENV + ENV_TRANSITION * tpc + 0.1 * noise[i]; // when the cell starts existing (in seconds)
+      let dx = c - EC;
+      let dy = (r - ER) * (CH / CW);
+      let maxDist = Math.hypot(EC, ER * (CH / CW));
+      meltOff[i] = (Math.hypot(dx, dy) / maxDist) * 1.5 + 0.3 * noise[i];
+      vx[i] =
+        dx * 0.06 + (Math.random() + Math.random() + Math.random() - 1.5) * 3;
+      vy[i] =
+        (r - ER) * 0.05 -
+        1.5 +
+        (Math.random() + Math.random() + Math.random() - 1.5) * 3;
     }
   }
   for (let i = 0; i < CC / 25; i++) {
@@ -125,17 +139,36 @@ function put(row, col, char, r, g, b) {
   blues[i] = b; // rgb blue value for char
 }
 
+// animated put
+function putMelt(r, c, i, ch, red, green, blue, c0) {
+  let a = c0 - (DISS_START + meltOff[i]); // seconds since this cell began melting
+  if (a < 0) {
+    put(r, c, ch, red, green, blue);
+    return; // still solid
+  }
+  if (a > LIFE) return; // gone (LIFE ≈ 1.1)
+  let f = (1 - a / LIFE) ** 1.5; // fade
+  put(
+    r + vy[i] * a * 2.2 + 5 * a * a,
+    c + vx[i] * a * 2.2,
+    ch,
+    red * f,
+    green * f,
+    blue * f,
+  );
+}
+
 // brightness convert to rgb numbers (0-255)
 function tone(v) {
   return Math.round(255 * (1 - Math.exp(-1.3 * v)));
 }
 
 // sets the brightness at each cell
-function draw(t, flapAnim) {
+function draw(t, flapAnim, c0) {
   drawStars(t);
-  drawEnvelope(t);
-  drawFlap(t, flapAnim);
-  drawHeart(t);
+  drawEnvelope(t, c0);
+  drawFlap(t, flapAnim, c0);
+  drawHeart(t, c0);
 }
 
 function drawStars(t) {
@@ -152,8 +185,9 @@ function drawStars(t) {
   }
 }
 
-function drawEnvelope(t) {
+function drawEnvelope(t, c0) {
   // draw function edited for envelope
+  if (c0 > DISS_START + 1.8 + LIFE) return;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
@@ -161,39 +195,35 @@ function drawEnvelope(t) {
       let age = t - birth[i];
       if (age <= 0) continue;
       let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell, removed smoothstep- use it on meltOff
-      let x = getXY(c, COLS / 2, EW); // x, y normalized values (if between -1 and 1, its in the shape)
-      let y = getXY(r, ROWS / 2, EH);
+      let x = getXY(c, EC, EW); // x, y normalized values (if between -1 and 1, its in the shape)
+      let y = getXY(r, ER, EH);
       if (age < 0.15) {
         // brighter color when it shows up
         clr = PGLOW;
         outClr = PINK;
-      } else if (age >= 0.3) {
+      } else {
         clr = PAPER;
         outClr = PAPER2;
       }
       if (Math.abs(x) <= 1 && Math.abs(y) <= 1 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
         if (Math.abs(x) >= 0.95 || Math.abs(y) >= 0.95)
-          put(r, c, "/", outClr[0], outClr[1], outClr[2]); //
-        // else if (
-        //   // flap (will be moved to a diff func)
-        //   Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) >= 0.9 &&
-        //   Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) <= 1
-        // )
-        //   put(r, c, "/", outClr[0], outClr[1], outClr[2]);
-        else put(r, c, charFor(b, i), clr[0], clr[1], clr[2]);
+          putMelt(r, c, i, "/", outClr[0], outClr[1], outClr[2], c0);
+        else putMelt(r, c, i, charFor(b, i), clr[0], clr[1], clr[2], c0);
       }
     }
   }
 }
 
-function drawFlap(t, progress) {
+function drawFlap(t, progress, c0) {
+  if (c0 > DISS_START + 1.8 + LIFE) return;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       let i = r * COLS + c;
       let age = t - birth[i];
       if (age <= 0) continue;
       let x = getXY(c, EC, EW); // horizontal position normalized
+      if (Math.abs(x) >= 1) continue;
       let hinge = ER - EH;
       let angle = progress * Math.PI;
       let originalY = getXY(r, hinge + EH / 2, EH);
@@ -202,23 +232,21 @@ function drawFlap(t, progress) {
       let lo = Math.min(0, edge);
       let hi = Math.max(0, edge);
       if (originalY < lo || originalY > hi) continue;
-      let y = originalY * direction;
-      if (Math.abs(x) >= 1) continue;
-      if (y < 0 || y > 1 - Math.abs(x)) continue;
       let b = 0.7 + 0.3 * noise[i];
       let onHinge = Math.abs(originalY) * (EH / 2) < 0.7;
       let onEdge = Math.abs(originalY - edge) * (EH / 2) < 0.7;
       if (onHinge || onEdge) {
-        put(r, c, "/", PAPER2[0], PAPER2[1], PAPER2[2]);
+        putMelt(r, c, i, "/", PAPER2[0], PAPER2[1], PAPER2[2], c0);
       } else {
-        put(r, c, charFor(b, i), PAPER[0], PAPER[1], PAPER[2]);
+        putMelt(r, c, i, charFor(b, i), PAPER[0], PAPER[1], PAPER[2], c0);
       }
     }
   }
 }
 
-function drawHeart(t) {
+function drawHeart(t, c0) {
   // draw function for heart
+  if (c0 > DISS_START + 1.8 + LIFE) return;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       // nested for: go through canvas per cell
@@ -226,10 +254,10 @@ function drawHeart(t) {
       let age = t - birth[i];
       if (age <= 0) continue;
       let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
-      let x = getXY(c, COLS / 2, HW); // x, y normalized values (if between -1 and 1, its in the shape)
-      let y = -getXY(r, ROWS / 2, HH);
+      let x = getXY(c, EC, HW); // x, y normalized values (if between -1 and 1, its in the shape)
+      let y = -getXY(r, ER, HH);
       if (age < T_GLOW) clr = RGLOW;
-      else if (age >= T_GLOW) clr = PINK;
+      else clr = PINK;
       if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 <= 0 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
         if (
@@ -237,8 +265,10 @@ function drawHeart(t) {
             1.2 * x ** 2 * 1.48 * y ** 3 >
           0
         ) {
-          put(r, c, "♥", clr[0], clr[1], clr[2]);
-        } else put(r, c, charFor(b, i), clr[0], clr[1], clr[2]);
+          putMelt(r, c, i, "♥", clr[0], clr[1], clr[2], c0);
+        } else {
+          putMelt(r, c, i, charFor(b, i), clr[0], clr[1], clr[2], c0);
+        }
       }
     }
   }
@@ -251,8 +281,8 @@ function frame(now) {
   ctx.fillRect(0, 0, innerWidth, innerHeight); // change bg color, clear canvas
   chars.fill(undefined); // empty grid
   const c0 = clickAt === null ? -1 : t - clickAt;
-  const flapAnim = sm(0, FLAP, c0);
-  draw(t, flapAnim); // set brightness at each frame
+  const flapAnim = sm(FLAP, FLAP + OPEN_LEN, c0);
+  draw(t, flapAnim, c0); // set brightness at each frame
   // paint the grid onto the canvas
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -309,8 +339,8 @@ canvas.addEventListener("click", (e) => {
   if (clickAt != null) return; // already opened
   if (tNow < T_HEART) return; // envelope isn't ready yet
   // check whether click is inside envelope body
-  let x = getXY(c, COLS / 2, EW);
-  let y = getXY(r, ROWS / 2, EH);
+  let x = getXY(c, EC, EW);
+  let y = getXY(r, ER, EH);
   if (Math.abs(x) > 1 || Math.abs(y) > 1) return;
   clickAt = tNow;
 });
