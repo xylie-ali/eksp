@@ -1,4 +1,4 @@
-// if commented out with '>>' i dont understand it / incomplete snippet
+// if commented out with '>>' i need to do it pa LOL
 
 // === CLICKABLE WORDS ===
 
@@ -10,6 +10,7 @@ const WORDS = [
 // only one im sure will be final is coinflip
 // smth to do can be sudoku maybe..? :3
 // latex for his math scratch work..?
+// ok yeah im like expanding into that during xmas break hehe haha,,,,
 
 // === CONSTANTS (i need to understand this) ===
 
@@ -59,9 +60,14 @@ let blues = new Float32Array(CC);
 
 // envelope dimensions
 const TIP = 0.58; // depth of the flap
-const EC = COLS >> 1; // envelope center column
+const EC = COLS >> 1; // envelope center column (horizontal center)
+const ER = ROWS >> 1; // envelope center row (vertical center)
 const EW = 80;
 const EH = 20;
+
+// heart dimensions
+const HW = EW * 0.28;
+const HH = EH * 0.43;
 
 // transition stuff
 let birth = new Float32Array(CC); // not fully clear on this yet, i think its start time?
@@ -70,6 +76,10 @@ let birth = new Float32Array(CC); // not fully clear on this yet, i think its st
 // randomized things
 let noise = new Float32Array(CC); // to calm down later noise
 let stars = []; // star randomized locations
+
+// clock
+let T0 = performance.now();
+let clickAt = null;
 
 // things to do on startup
 function layout() {
@@ -121,9 +131,10 @@ function tone(v) {
 }
 
 // sets the brightness at each cell
-function draw(t) {
+function draw(t, flapAnim) {
   drawStars(t);
   drawEnvelope(t);
+  drawFlap(t, flapAnim);
   drawHeart(t);
 }
 
@@ -164,12 +175,43 @@ function drawEnvelope(t) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
         if (Math.abs(x) >= 0.95 || Math.abs(y) >= 0.95)
           put(r, c, "/", outClr[0], outClr[1], outClr[2]); //
-        else if (
-          Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) >= 0.9 &&
-          Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) <= 1
-        )
-          put(r, c, "/", outClr[0], outClr[1], outClr[2]);
+        // else if (
+        //   // flap (will be moved to a diff func)
+        //   Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) >= 0.9 &&
+        //   Math.abs(y * 2 + 0.9 + Math.abs(x)) + Math.abs(x) <= 1
+        // )
+        //   put(r, c, "/", outClr[0], outClr[1], outClr[2]);
         else put(r, c, charFor(b, i), clr[0], clr[1], clr[2]);
+      }
+    }
+  }
+}
+
+function drawFlap(t, progress) {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      let i = r * COLS + c;
+      let age = t - birth[i];
+      if (age <= 0) continue;
+      let x = getXY(c, EC, EW); // horizontal position normalized
+      let hinge = ER - EH;
+      let angle = progress * Math.PI;
+      let originalY = getXY(r, hinge + EH / 2, EH);
+      let direction = Math.cos(angle);
+      let edge = direction * (1 - Math.abs(x));
+      let lo = Math.min(0, edge);
+      let hi = Math.max(0, edge);
+      if (originalY < lo || originalY > hi) continue;
+      let y = originalY * direction;
+      if (Math.abs(x) >= 1) continue;
+      if (y < 0 || y > 1 - Math.abs(x)) continue;
+      let b = 0.7 + 0.3 * noise[i];
+      let onHinge = Math.abs(originalY) * (EH / 2) < 0.7;
+      let onEdge = Math.abs(originalY - edge) * (EH / 2) < 0.7;
+      if (onHinge || onEdge) {
+        put(r, c, "/", PAPER2[0], PAPER2[1], PAPER2[2]);
+      } else {
+        put(r, c, charFor(b, i), PAPER[0], PAPER[1], PAPER[2]);
       }
     }
   }
@@ -184,14 +226,15 @@ function drawHeart(t) {
       let age = t - birth[i];
       if (age <= 0) continue;
       let b = 0.7 + 0.3 * noise[i]; // brightness computation at each cell
-      let x = getXY(c, COLS / 2, 20); // x, y normalized values (if between -1 and 1, its in the shape)
-      let y = -getXY(r, ROWS / 2, 8);
+      let x = getXY(c, COLS / 2, HW); // x, y normalized values (if between -1 and 1, its in the shape)
+      let y = -getXY(r, ROWS / 2, HH);
       if (age < T_GLOW) clr = RGLOW;
       else if (age >= T_GLOW) clr = PINK;
       if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 <= 0 && t > birth[i]) {
         // if in shape || uses the equation of the shape-ish (x,y bounds)
         if (
-          (1.2 * x ** 2 + 1.7 * y ** 2 - 1) ** 3 - 1.2 * x ** 2 * 1.7 * y ** 3 >
+          (1.2 * x ** 2 + 1.48 * y ** 2 - 1) ** 3 -
+            1.2 * x ** 2 * 1.48 * y ** 3 >
           0
         ) {
           put(r, c, "♥", clr[0], clr[1], clr[2]);
@@ -201,33 +244,15 @@ function drawHeart(t) {
   }
 }
 
-// function draw {  || FOR COPY PASTING ||
-//   // currently heart, to do
-//   // barebones draw function, make one per shape (envelope, envelope flap, heart, etc.)
-//   for (let r = 0; r < ROWS; r++) {
-//     for (let c = 0; c < COLS; c++) {
-//       // nested for: go through canvas per cell
-//       let i = r * COLS + c; // index
-//       let b = 0.5 + 0.5; //* Math.sin(c * 0.2 - t * 2); // brightness computation at each cell
-//       let x = getXY(c, COLS / 2, 30); // x, y normalized values (if between -1 and 1, its in the shape)
-//       let y = -getXY(r, ROWS / 2, 15);
-//       if ((x ** 2 + y ** 2 - 1) ** 3 - x ** 2 * y ** 3 < 0) {
-//         // if in shape || uses the equation of the shape-ish (x,y bounds)
-//         put(r, c, charFor(b, i), b, b * 0.4, b);
-//       }
-//     }
-//   }
-// }
-
 // display the animation
 function frame(now) {
-  const t = now / 1000; // set t
+  const t = (now - T0) / 1000; // set t
   ctx.fillStyle = "#000000"; // set fill color
   ctx.fillRect(0, 0, innerWidth, innerHeight); // change bg color, clear canvas
   chars.fill(undefined); // empty grid
-  let clickAt = null;
   const c0 = clickAt === null ? -1 : t - clickAt;
-  draw(t); // set brightness at each frame
+  const flapAnim = sm(0, FLAP, c0);
+  draw(t, flapAnim); // set brightness at each frame
   // paint the grid onto the canvas
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -269,8 +294,26 @@ function sm(a, b, t) {
   return x;
 }
 
-// >> TO DO, but can skip -> not important
-function hash(a, b) {}
+// click handler
+// click handler
+canvas.addEventListener("click", (e) => {
+  let tNow = (performance.now() - T0) / 1000;
+  let rect = canvas.getBoundingClientRect();
+  // convert mouse position into grid coordinates
+  let c = Math.floor(
+    ((e.clientX - rect.left) * (canvas.width / rect.width)) / CW,
+  );
+  let r = Math.floor(
+    ((e.clientY - rect.top) * (canvas.height / rect.height)) / CH,
+  );
+  if (clickAt != null) return; // already opened
+  if (tNow < T_HEART) return; // envelope isn't ready yet
+  // check whether click is inside envelope body
+  let x = getXY(c, COLS / 2, EW);
+  let y = getXY(r, ROWS / 2, EH);
+  if (Math.abs(x) > 1 || Math.abs(y) > 1) return;
+  clickAt = tNow;
+});
 
 layout();
 requestAnimationFrame(frame);
